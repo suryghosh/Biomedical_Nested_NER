@@ -43,7 +43,7 @@ The pipeline is sequential — each module's output feeds directly into the next
 (BBV and the Hypergraph Builder) feed two places at once, which is why the diagram has a branch
 and a cross-link.
 
-**1. Shared Encoder**
+### 1. Shared Encoder
 Takes the raw sentence and turns each token into a single rich vector by combining four signal
 types: BioBERT's contextual meaning, Word2Vec's general word similarity, the token's POS tag,
 and character-level patterns (useful for unfamiliar biomedical words). These are concatenated
@@ -52,7 +52,7 @@ and passed through a BiLSTM so each token's vector also reflects its neighbors.
 → Output `H` (one vector per token) is sent to **both** the Boundary Proposer and the Biaffine
 Verifier — they each look at the same encoded sentence from a different angle.
 
-**2. Boundary Proposer**
+### 2. Boundary Proposer
 Looks at each token in `H` on its own and asks "could this be the start or end of an entity?"
 It's deliberately tuned to be over-generous (high recall) rather than strict, because missing a
 real boundary here means losing that entity for good — later modules can filter wrong guesses,
@@ -61,7 +61,7 @@ but they can't add back boundaries that were never proposed.
 → Output: a list of candidate start tokens and candidate end tokens, passed to Boundary
 Refinement.
 
-**3. Biaffine Verifier (BBV)**
+### 3. Biaffine Verifier (BBV)
 Runs in parallel with the proposer, also reading from `H`. Instead of scoring tokens one at a
 time, it scores every (start, end) *pair* together, asking "if I start here and end there, does
 that look like a real entity?" This catches mistakes the proposer can't see on its own — e.g. a
@@ -70,14 +70,14 @@ token that looks like a plausible start in isolation but has no sensible partner
 → Output: a full grid of pair scores `S_bnd`. This feeds Boundary Refinement now, and is held
 onto for later use in Learned Fusion (the dotted line in the diagram).
 
-**4. Boundary Refinement (BRM)**
+### 4. Boundary Refinement (BRM)
 Takes the proposer's candidate boundaries and the verifier's pair scores, and makes small
 corrections — shifting a boundary left or right by a token or two if it looks slightly
 misplaced (e.g. landing on a comma instead of the word next to it).
 `t = W₂·GELU(W₁·h_reg + b₁) + b₂`, adjusted index `î = l + round(t)`
 → Output: cleaned-up boundary candidates, now ready to be turned into actual entities.
 
-**5. Bidirectional Hypergraph Builder (LHBN core)**
+### 5. Bidirectional Hypergraph Builder (LHBN core)
 For each refined boundary, this grows an entity outward by reading the sentence with an LSTM —
 once left-to-right (forward) and once right-to-left (backward) — starting from that boundary
 token. Each direction independently decides where the entity ends and what type it is.
@@ -85,7 +85,7 @@ LSTM initialized with the boundary's embedding `t_b`; tag path `B → I* → E_c
 → Output: two sets of candidate entities (`E^f` from the forward pass, `E^b` from the backward
 pass), sent to the Graph Interaction Module.
 
-**6. Graph Interaction (GIM)**
+### 6. Graph Interaction (GIM)
 This is where nesting actually gets handled. It connects all the candidate entities from step 5
 into a graph — tokens that belong to the same entity are linked — then runs a small GCN over
 that graph so information flows between connected entities. This lets an inner entity (e.g.
@@ -95,7 +95,7 @@ hypergraph builder alone has no way to do.
 → Output: `H_new`, an enhanced version of the token embeddings that now carries cross-entity
 context, sent to Learned Fusion.
 
-**7. Learned Fusion (LDF)**
+### 7. Learned Fusion (LDF)
 Brings everything together. For each candidate entity, it has three opinions to weigh: the
 forward score, the backward score, and the BBV's independent pair score (carried over from
 step 3). Instead of just averaging the three, it learns how much to trust each one per case —
