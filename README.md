@@ -37,11 +37,6 @@ flowchart TD
     style I fill:#2b8a3e,color:#fff,stroke:#1b5e20,stroke-width:2px
 ```
 
-### How the modules connect
-
-The pipeline is sequential — each module's output feeds directly into the next, and two modules
-(BBV and the Hypergraph Builder) feed two places at once, which is why the diagram has a branch
-and a cross-link.
 
 ### 1. Shared Encoder
 Takes the raw sentence and turns each token into a single rich vector by combining four signal
